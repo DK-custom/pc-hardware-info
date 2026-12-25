@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Hardware Info")]
 [assembly: AssemblyProduct("PC Hardware Info")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 
 namespace PCHardwareInfo
 {
@@ -142,6 +142,20 @@ namespace PCHardwareInfo
             return code != null && MonitorVendors.TryGetValue(code, out name) ? name : code;
         }
 
+        // Диски маркируют десятичными ГБ/ТБ, двоичный объём подписываем ГиБ/ТиБ
+        public static string DiskSize(ulong bytes)
+        {
+            if (bytes == 0) return null;
+            double gb = bytes / 1e9, gib = bytes / 1073741824.0;
+            Func<double, string> t = v => v.ToString("0.##", CultureInfo.CurrentCulture);
+            return (gb >= 999.5 ? t(gb / 1000) + " ТБ" : Number(Math.Round(gb, gb < 10 ? 1 : 0)) + " ГБ")
+                + " (" + (gib >= 1024 ? t(gib / 1024) + " ТиБ" : Number(gib) + " ГиБ") + ")";
+        }
+
+        // Windows отдаёт мВт·ч, на самих батареях пишут Вт·ч
+        public static string WattHours(ulong mwh) { return mwh == 0 ? null : (mwh / 1000.0).ToString("0.0", CultureInfo.CurrentCulture) + " Вт·ч"; }
+
+        // Объём ОЗУ и видеопамяти: по традиции (JEDEC) «ГБ» здесь — 1024³ байт
         public static string Gib(ulong bytes) { return Number(bytes / 1073741824.0) + " ГБ"; }
 
         // Разделитель тысяч только от 10 000: «5600», но «52 500»
@@ -364,7 +378,7 @@ namespace PCHardwareInfo
                     .Add("Производитель", vendor ?? "не указан").Add("Модель", model)
                     .Serial("Серийный номер", serial ?? (id ? null : sn))
                     .Add("Идентификатор NVMe", id ? Clean.NvmeId(sn) : null)
-                    .Add("Объём", size == 0 ? null : Clean.Number(Math.Round(size / 1e9)) + " ГБ (в Проводнике " + Clean.Gib(size) + ")")
+                    .Add("Объём", Clean.DiskSize(size))
                     .Add("Тип", Map(U(o, "MediaType"), "3=HDD;4=SSD;5=SCM"))
                     .Add("Интерфейс", Map(U(o, "BusType"), "1=SCSI;3=ATA;7=USB;8=RAID;10=SAS;11=SATA;12=SD;13=MMC;17=NVMe;19=UFS"))
                     .Add("Обороты", rpm == 0 || rpm == uint.MaxValue ? null : Num(rpm, "об/мин"))
@@ -455,7 +469,7 @@ namespace PCHardwareInfo
                 yield return new Item(("Батарея " + x("Manufacturer") + " " + x("Id")).Trim())
                     .Add("Производитель", x("Manufacturer") ?? "не указан").Add("Модель", x("Id")).Serial("Серийный номер", x("SerialNumber"))
                     .Add("Тип", Chemistry(x("Chemistry"))).Add("Заряд", charge)
-                    .Add("Ёмкость новой", Num(design, "мВт·ч")).Add("Ёмкость сейчас", Num(full, "мВт·ч"))
+                    .Add("Ёмкость новой", Clean.WattHours(design)).Add("Ёмкость сейчас", Clean.WattHours(full))
                     .Add("Сохранилось ёмкости", design == 0 || full == 0 ? null : (100.0 * full / design).ToString("0") + " %")
                     .Add("Циклов заряда", cycles == "0" ? null : cycles);
             }

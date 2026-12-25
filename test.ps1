@@ -1,6 +1,7 @@
 ﻿# Проверка преобразований PCHardwareInfo.exe. Запуск: powershell -ExecutionPolicy Bypass -File test.ps1
 $ErrorActionPreference = 'Stop'
 [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$PSScriptRoot\PCHardwareInfo.exe"))
+[Threading.Thread]::CurrentThread.CurrentCulture = 'ru-RU'
 $C = [PCHardwareInfo.Clean]
 function Eq($got, $want, $what) { if ("$got" -cne "$want") { throw "$what : получено '$got', ожидалось '$want'" } }
 Eq $C::Text('To be filled by O.E.M.') '' 'заглушка OEM'
@@ -37,4 +38,10 @@ Eq $C::Slot('DIMM_A2') 'DIMM_A2' 'незнакомый слот'
 Eq $C::Socket('U3E1') '' 'метка вместо сокета'
 Eq $C::Socket('LGA1700') 'LGA1700' 'сокет'
 Eq $C::Number(5600) '5600' 'число без разделителя'
+Eq $C::DiskSize(1024209543168) '1,02 ТБ (953,9 ГиБ)' 'диск 1 ТБ'
+Eq $C::DiskSize(4000787030016) '4 ТБ (3,64 ТиБ)' 'диск 4 ТБ'
+Eq $C::DiskSize(500107862016) '500 ГБ (465,8 ГиБ)' 'диск 500 ГБ'
+Eq $C::DiskSize(0) '' 'неизвестный объём диска'
+Eq $C::Gib(17179869184) '16 ГБ' 'модуль памяти'
+Eq $C::WattHours(52500) '52,5 Вт·ч' 'ёмкость батареи'
 'Все проверки пройдены'
